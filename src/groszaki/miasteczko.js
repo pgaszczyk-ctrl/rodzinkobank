@@ -71,10 +71,11 @@ export class Miasteczko {
     this.mapImg = await this.prepareSeason(this.season);
     this.sim = new TownSim({
       graph: buildGraph(this.activeRoutes),
+      season: this.season,
       makePuppet: (o) => createGroszak(this.material, o),
       formatMoney: this.formatMoney,
     });
-    this.life = new TownLife(this.sim.graph);
+    this.life = new TownLife(this.sim.graph, this.season);
     this.spriteMotion = new WeakMap();
     this.windAngle = 0;
     this.buildDom();
@@ -135,7 +136,7 @@ export class Miasteczko {
   async setSeason(season) {
     if (season === this.season) return;
     const img = await this.prepareSeason(season);
-    this.sim.setGraph(buildGraph(this.activeRoutes));
+    this.sim.setGraph(buildGraph(this.activeRoutes), season);
     this.prevMap = this.mapImg;
     this.mapImg = img;
     this.fadeStart = performance.now();
@@ -187,8 +188,10 @@ export class Miasteczko {
   }
   /** Telefon: przybliżony rynek i schody do Skarbca; komputer: cała mapa. */
   resetView() {
-    if (this.cssW < 600) Object.assign(this.cam, { z: this.cssW / 430, x: 930, y: 560 });
-    else Object.assign(this.cam, { z: this.minZoom(), x: MAP_W / 2, y: MAP_H / 2 });
+    if (this.cssW < 600) {
+      const view = this.season === 'winter' ? { width: 580, x: 760, y: 600 } : { width: 430, x: 930, y: 560 };
+      Object.assign(this.cam, { z: this.cssW / view.width, x: view.x, y: view.y });
+    } else Object.assign(this.cam, { z: this.minZoom(), x: MAP_W / 2, y: MAP_H / 2 });
     this.clampCam();
   }
   toMap(cx, cy) {
@@ -426,7 +429,7 @@ export class Miasteczko {
     if (!this.still) this.windAngle += dt * (0.11 + windAt(now) * 0.025);
     if (this.autumnImages) drawAutumnLandscape(ctx, this.autumnRotor, now, this.still);
     else drawLandscape(ctx, now, this.windAngle, this.season, this.still);
-    if (this.life.graph !== this.sim.graph) this.life.setGraph(this.sim.graph);
+    if (this.life.graph !== this.sim.graph) this.life.setGraph(this.sim.graph, this.season);
     const zs = this.cam.z * this.dpr;
     if (this.autumnImages) {
       if (this.autumnGraph !== this.sim.graph) {

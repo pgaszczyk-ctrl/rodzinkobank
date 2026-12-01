@@ -21,8 +21,9 @@ export class TownSim {
    * graph – z buildGraph(trasy.json); makePuppet(opts) – tworzy kukiełkę
    * (createGroszak); rand – generator liczb losowych (do testów).
    */
-  constructor({ graph, makePuppet, rand = Math.random, baseSize = BASE_SIZE, formatMoney = (m) => String(m) }) {
+  constructor({ graph, makePuppet, rand = Math.random, baseSize = BASE_SIZE, season, formatMoney = (m) => String(m) }) {
     this.graph = graph;
+    this.season = season;
     this.makePuppet = makePuppet;
     this.rand = rand;
     this.baseSize = baseSize;
@@ -199,7 +200,7 @@ export class TownSim {
   startWork(e, now) {
     e.state = 'working';
     e.g.carry = false;
-    e.g.job = jobFor(e.workPlace?.punkt);
+    e.g.job = jobFor(e.workPlace?.punkt, this.season);
     e.g.action = e.g.job.action;
     e.g.dir = 1;
     e.running = false;
@@ -265,7 +266,7 @@ export class TownSim {
 
   step(e, now, dt) {
     const g = e.g;
-    g.load = e.state === 'toWork' && jobFor(e.workPlace?.punkt).action === 'sack';
+    g.load = e.state === 'toWork' && jobFor(e.workPlace?.punkt, this.season).action === 'sack';
     switch (e.state) {
       case 'toWork':
       case 'toVault':
@@ -386,14 +387,19 @@ export class TownSim {
   }
 
   /** Po zmianie sieci tras (edytor): przelicz trasy idących Groszaków. */
-  setGraph(graph) {
+  setGraph(graph, season = this.season) {
     this.graph = graph;
+    this.season = season;
     for (const e of this.entities) {
       if (['toWork', 'toVault', 'leaving'].includes(e.state) && graph.nodes.has(e.target)) {
         e.route = this.routeFromHere(e, e.target);
         e.d = 0;
       }
       if (e.workPlace && !graph.nodes.has(e.workPlace.punkt)) e.workPlace = this.work(e.zone);
+      if (e.state === 'working') {
+        e.g.job = jobFor(e.workPlace?.punkt, season);
+        e.g.action = e.g.job.action;
+      }
     }
   }
 }

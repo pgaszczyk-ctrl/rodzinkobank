@@ -1,3 +1,4 @@
+import { drawGift, drawShovel } from './miasteczko-zima.js';
 // Groszak jako „papierowa kukiełka”: korpus, buzia, dwie rączki, dwie nóżki,
 // opcjonalnie okruszek, plecak, bąbelki snu. Rysowanie na <canvas> 2D.
 //
@@ -90,7 +91,7 @@ export async function loadMaterial(base, manifest, id) {
  *   x, y     – położenie stóp na mapie
  *   size     – średnica korpusu w pikselach mapy
  *   dir      – kierunek marszu: -1 w lewo, 1 w prawo
- *   action   – 'idle' | 'walk' | 'wave' | 'sleep' | 'hammer' | 'sack' | 'knead'
+ *   action   – 'idle' | 'walk' | 'wave' | 'sleep' | 'hammer' | 'sack' | 'knead' | 'shovel' | 'wrap' | 'gift'
  *   load     – niesie worek do miejsca pracy
  *   carry    – niesie okruszek nad głową
  *   pack     – ma plecak (wyrusza po marzenie)
@@ -176,14 +177,23 @@ export function poseAt(g, now, still = false) {
     p.armR = 0.3 + Math.sin(t * 2.1 + 0.4) * 0.03;
   }
 
-  if (['hammer', 'sack', 'knead'].includes(g.action)) {
+  if (['hammer', 'sack', 'knead', 'shovel', 'wrap', 'gift'].includes(g.action)) {
     const beat = still ? 0.4 : (Math.sin(t * TAU * 0.85) + 1) / 2;
     p.tilt = 0.08 + beat * 0.07;
     p.armL = 0.9;
     p.raiseR = 0.6;
     p.armR = g.action === 'hammer' ? 0.7 + beat * 2.0 : 1.3 + beat * 0.35;
     p.bob = beat * 0.025;
-    if (g.action === 'sack') { p.raiseL = 0.8; p.armL = 2.5; p.armR = 2.5; }
+    if (g.action === 'sack' || g.action === 'gift') { p.raiseL = 0.8; p.armL = 2.5; p.armR = 2.5; }
+    if (g.action === 'shovel') {
+      p.tilt = 0.16 + beat * 0.15;
+      p.armR = 0.72 + beat * 0.79;
+      p.raiseR = 0.32;
+    }
+    if (g.action === 'wrap') {
+      p.armL = p.armR = 0.7 + beat * 0.28;
+      p.raiseL = p.raiseR = 0.33;
+    }
   }
 
   if (g.load && !g.carry) { p.raiseL = p.raiseR = 0.8; p.armL = p.armR = 2.5; }
@@ -325,6 +335,12 @@ export function drawGroszak(ctx, g, now, scale = 1, still = false) {
     ctx.fillStyle = '#87949a'; ctx.strokeStyle = '#4e4237'; ctx.lineWidth = 0.035;
     ctx.fillRect(-0.19, 0.62, 0.38, 0.18); ctx.strokeRect(-0.19, 0.62, 0.38, 0.18);
     ctx.restore();
+  }
+  if (g.action === 'shovel' && !g.carry) {
+    drawShovel(ctx, 0.62, 0.35 - p.armR * 0.1, 1, -0.6 - p.armR * 0.43);
+  }
+  if ((g.action === 'gift' || g.action === 'wrap') && !g.carry) {
+    drawGift(ctx, g.action === 'wrap' ? 0.20 : 0, g.action === 'wrap' ? 0.20 : -0.59, 0.58);
   }
   if ((g.action === 'sack' || g.load) && !g.carry) {
     ctx.fillStyle = '#d2ad70'; ctx.strokeStyle = '#795334'; ctx.lineWidth = 0.035;
