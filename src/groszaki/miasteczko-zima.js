@@ -1,8 +1,9 @@
+import { drawable } from './miasteczko-jesien.js';
 import { findPath, makeRoute, routePosition } from './trasy.js';
 
 const winterJobs = {
   piekarnia: { action: 'knead', text: 'Wykrawam pierniki razem z piekarzem', color: '#b67d54', role: 'piekarz' },
-  'stragan-a': { action: 'wrap', text: 'Wiążę wstążki na prezentach', color: '#af4950', role: 'pakowaczka' },
+  'stragan-a': { action: 'wrap', text: 'Wiążę wstążki na prezentach', color: '#af4950', role: 'sprzedawczyni' },
   'stragan-b': { action: 'shovel', text: 'Odśnieżam dojście na rynek', color: '#497285', role: 'sąsiad' },
   'stragan-c': { action: 'gift', text: 'Przekładam prezenty na sanki', color: '#a36789', role: 'kurierka' },
   mlyn: { action: 'sack', text: 'Niosę mąkę na świąteczne pierniki', color: '#9b7a56', role: 'młynarz' },
@@ -13,6 +14,41 @@ const winterJobs = {
 
 export function winterJobFor(id) {
   return winterJobs[id] || winterJobs['stragan-a'];
+}
+
+const winterResidents = {
+  piekarnia: 'baker',
+  'stragan-a': 'seller',
+  'stragan-b': 'keeper',
+  'stragan-c': 'shopper',
+  mlyn: 'miller',
+  stodola: 'apprentice',
+  dynie: 'grower',
+  podworze: 'farmer',
+};
+
+export function winterResident(resident, images, time, still) {
+  const { action, color } = resident.job;
+  const kind = winterResidents[resident.place?.punkt] ?? 'florist';
+  const phase = time % 1.6;
+  const beat = still ? 0 : Math.sin(phase * Math.PI * 2 / 1.6);
+  const walking = !still && resident.moving;
+  const pose = kind === 'seller'
+    ? (resident.working && phase < 0.8 ? 2 : 3)
+    : walking ? Math.floor(time * 7) % 4 : 1;
+  const actor = {
+    ...resident, kind, pose, left: resident.dir < 0,
+    lean: resident.working && action !== 'wrap' ? beat * 0.10 : 0,
+  };
+
+  return drawable(actor, images, ctx => {
+    if (resident.working && action === 'shovel') {
+      drawShovel(ctx, 22 + beat * 2, -15 + beat * 3, 32, -0.65 + beat * 0.42);
+    } else if (resident.carrying || (resident.working && ['wrap', 'gift'].includes(action))) {
+      const wrapping = action === 'wrap';
+      drawGift(ctx, wrapping ? 17 : 16, wrapping ? -20 + beat * 2 : -23, 12, color);
+    }
+  });
 }
 
 const papers = ['#b74646', '#498082', '#b57b49'];
@@ -199,7 +235,7 @@ export class WinterMarket {
       x: pos.x + (x - 7 - pos.x) * step,
       y: pos.y + (y + 6 - pos.y) * step,
       dir,
-      moving: !loading,
+      moving: !loading && (!unloading || step > 0),
       carrying: delivering,
     };
     const sledX = pos.x - dir * 22;

@@ -82,7 +82,7 @@ function walk(actor, time) {
   return { ...position, kind: actor.kind, pose, left: actor.left };
 }
 
-export function drawable(actor, images) {
+export function drawable(actor, images, drawProp) {
   const [atlas, anchors, row, baseScale] = sprites[actor.kind];
   const scale = baseScale * (atlas === 'coins' || actor.kind === 'carrier' ? 1.23 : 1.40);
   const img = images[atlas];
@@ -101,7 +101,9 @@ export function drawable(actor, images) {
       ctx.ellipse(0, -1, h * scale * 0.22, 3, 0, 0, Math.PI * 2);
       ctx.fill();
       if (actor.left) ctx.scale(-1, 1);
+      if (actor.lean) ctx.rotate(actor.lean);
       ctx.drawImage(img, left, top, w, h, -ax * scale, -ay * scale, w * scale, h * scale);
+      drawProp?.(ctx);
       if (actor.carry) crumb(ctx, 8, -14, 4.6);
       ctx.restore();
     },

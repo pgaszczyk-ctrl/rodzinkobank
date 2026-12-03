@@ -92,12 +92,13 @@ export class Miasteczko {
   async prepareSeason(season) {
     this.activeRoutes = this.routesData;
     const masks = this.occData.przeslony;
+    this.winterImages = undefined;
     if (season === 'autumn') {
       try {
         const root = new URL(this.base, document.baseURI);
         this.autumnAssets ??= Promise.all([
           this.loadMap(season),
-          loadTownSprites(root),
+          this.loadResidentSprites(),
           loadAutumnRotor(root),
           fetch(new URL('design/rynek/v8/miasteczko-jesien-geometria.json', root)).then(response => {
             if (!response.ok) throw new Error('Nie można wczytać geometrii jesiennej mapy.');
@@ -116,10 +117,24 @@ export class Miasteczko {
         console.warn('Nie udało się wczytać ilustrowanej jesieni. Używam poprzedniej mapy.', error);
       }
     }
-    const image = await this.loadMap(season, false);
+    const [image, winterImages] = await Promise.all([
+      this.loadMap(season, false),
+      season === 'winter' ? this.loadResidentSprites().catch(error => {
+        console.warn('Nie udało się wczytać ilustracji mieszkańców.', error);
+      }) : undefined,
+    ]);
+    this.winterImages = winterImages;
     this.autumnImages = undefined;
     this.occluders = prepareOccluders(masks);
     return image;
+  }
+
+  loadResidentSprites() {
+    this.residentSprites ??= loadTownSprites(new URL(this.base, document.baseURI)).catch(error => {
+      this.residentSprites = undefined;
+      throw error;
+    });
+    return this.residentSprites;
   }
 
   loadMap(season, illustrated = true) {
@@ -291,7 +306,7 @@ export class Miasteczko {
     // najbliższy widzowi (największe y) Groszak pod palcem
     const hit = this.sim.puppets.filter((g) => hitTest(g, p.x, p.y)).sort((a, b) => b.y - a.y)[0];
     if (!hit) {
-      const resident = (this.autumnImages ? [] : this.life.residents).filter(r => hitTest(r, p.x, p.y)).sort((a, b) => b.y - a.y)[0];
+      const resident = (this.autumnImages || (this.season === 'winter' && !this.winterImages) ? [] : this.life.residents).filter(r => hitTest(r, p.x, p.y)).sort((a, b) => b.y - a.y)[0];
       if (resident) this.say = { text: resident.helping
         ? `Dziękuję! Groszaki pomagają mi w pracy. — ${resident.job.role}`
         : `Tu pracuję. Razem z Groszakami dbamy o miasteczko. — ${resident.job.role}`,
@@ -455,7 +470,7 @@ export class Miasteczko {
       drawGroszakiWithDepth(ctx, layers, procedural, this.occluders, now, zs, this.still,
         sprites.map(actor => drawable(actor, this.autumnImages)));
     } else {
-      drawGroszakiWithDepth(ctx, layers, this.sim.puppets, this.occluders, now, zs, this.still, this.life.items(now, this.sim.entities, this.still));
+      drawGroszakiWithDepth(ctx, layers, this.sim.puppets, this.occluders, now, zs, this.still, this.life.items(now, this.sim.entities, this.still, this.winterImages));
     }
     this.drawEffects(ctx, now);
     if (!this.still) this.drawParticles(ctx);

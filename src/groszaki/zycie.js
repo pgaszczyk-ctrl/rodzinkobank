@@ -1,5 +1,5 @@
 // Małe scenki przy istniejących drogach. Nie zmieniają pieniędzy ani liczby Groszaków.
-import { drawGift, drawShovel, drawWinterStation, WinterMarket, winterJobFor } from './miasteczko-zima.js';
+import { drawWinterStation, WinterMarket, winterJobFor, winterResident } from './miasteczko-zima.js';
 import { makeRoute, routePosition } from './trasy.js';
 
 const JOBS = {
@@ -30,14 +30,15 @@ export class TownLife {
         seed: i * 2.37, x: node.x, y: node.y, size: 30, dir: 1 };
     });
   }
-  items(now, entities, still) {
+  items(now, entities, still, winterImages) {
     const items = [];
     const time = still ? 0 : now / 1000;
     const winter = this.season === 'winter';
     const market = this.winterMarket?.scene(time, still);
     if (market) {
       const courier = { ...market.courier, size: 33, job: winterJobFor('stragan-c') };
-      items.push(...market.props, { ...courier, draw: ctx => drawResident(ctx, courier, time, still, true) });
+      items.push(...market.props);
+      if (winterImages) items.push(winterResident(courier, winterImages, time, still));
     }
     for (const resident of this.residents) {
       const { node, place, seed, route } = resident;
@@ -45,12 +46,14 @@ export class TownLife {
       // Podejście do Groszaka, postój i powrót; cała droga pozostaje na sieci tras.
       const cycle = (time + seed) % 18;
       const distance = Math.min(route.length, 45) * (cycle < 6 ? cycle / 6 : cycle < 12 ? 1 : (18 - cycle) / 6);
-      const working = winter && (still || cycle < 5 || helpers.length > 0);
+      const atStall = winter && place.punkt === 'stragan-a';
+      const working = winter && (atStall || still || cycle < 5 || helpers.length > 0);
       const moving = winter ? !working && cycle < 17 && (cycle < 9 || cycle >= 12) : !helpers.length;
       const winterDistance = Math.min(route.length, 38) * Math.max(0, Math.min(1, (cycle - 5) / 4, (17 - cycle) / 5));
       const pos = routePosition(route, working || helpers.length ? 0 : winter ? winterDistance : distance, -0.7);
       Object.assign(resident, pos, {
-        dir: helpers.length ? -1 : cycle < 12 ? 1 : -1, helping: helpers.length > 0, working, moving,
+        dir: winter && working ? 1 : helpers.length ? -1 : cycle < 12 ? 1 : -1,
+        helping: helpers.length > 0, working, moving,
       });
       const { action } = resident.job;
       const seasonal = winter && ['shovel', 'wrap', 'gift', 'knead'].includes(action);
@@ -60,7 +63,8 @@ export class TownLife {
         if (seasonal) drawWinterStation(ctx, stationX, stationY, action, beat);
         else drawStation(ctx, stationX, stationY, resident.job, resident.helping, time + seed);
       } });
-      items.push({ ...resident, draw: ctx => drawResident(ctx, resident, time + seed, still, winter) });
+      if (winterImages) items.push(winterResident(resident, winterImages, time + seed, still));
+      else if (!winter) items.push({ ...resident, draw: ctx => drawResident(ctx, resident, time + seed, still) });
     }
     return items;
   }
@@ -87,7 +91,7 @@ function drawStation(ctx, x, y, job, active, time) {
   ctx.restore();
 }
 
-function drawResident(ctx, r, time, still, winter) {
+function drawResident(ctx, r, time, still) {
   const moving = !still && r.moving;
   const stride = moving ? Math.sin(time * 5) * 3 : 0;
   const wave = !still && r.helping ? Math.sin(time * 3) * 0.2 : 0;
@@ -99,31 +103,15 @@ function drawResident(ctx, r, time, still, winter) {
   ctx.fillStyle=r.job.color;ctx.strokeStyle='#72513b';ctx.lineWidth=1.2;
   ctx.beginPath();ctx.roundRect(-7,-23,14,16,4);ctx.fill();ctx.stroke();
   ctx.fillStyle='#f0cc9a';ctx.beginPath();ctx.arc(0,-29,6.5,0,Math.PI*2);ctx.fill();ctx.stroke();
-  ctx.fillStyle=r.job.role==='piekarz' ? '#fff3d9' : winter ? r.job.color : '#aa7949';
+  ctx.fillStyle=r.job.role==='piekarz' ? '#fff3d9' : '#aa7949';
   ctx.beginPath();ctx.ellipse(0,-35,9,3.8,0,0,Math.PI*2);ctx.fill();ctx.stroke();
   ctx.fillStyle='#49372b';ctx.beginPath();ctx.arc(r.dir*2,-29,0.8,0,Math.PI*2);ctx.fill();
-  const workBeat = still ? 0 : Math.sin(time * 5.4);
-  const reach = r.working ? 11 + workBeat * 2 : 10;
-  const handY = r.working ? -15 + workBeat * 4 : -12 - stride;
   ctx.strokeStyle='#72513b';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-6,-20);ctx.lineTo(-10,-12+stride);
   ctx.moveTo(6,-20);
-  ctx.lineTo(!winter && r.helping ? 13 : reach, !winter && r.helping ? -28+wave*10 : handY);
+  ctx.lineTo(r.helping ? 13 : 10, r.helping ? -28+wave*10 : -12-stride);
   ctx.stroke();
-  if (winter) {
-    ctx.fillStyle = '#edd0a3';
-    ctx.fillRect(-7, -25, 14, 3.8);
-    ctx.fillRect(-r.dir * 5 - 1.5, -24, 3.5, 9);
-    ctx.beginPath();
-    ctx.arc(0, -39, 2.8, 0, Math.PI * 2);
-    ctx.fill();
-    if (r.working && r.job.action === 'shovel') drawShovel(ctx, reach + 6, handY + 1, 21, -0.62 - workBeat * 0.39);
-    if (r.carrying || (r.working && ['wrap', 'gift'].includes(r.job.action))) {
-      drawGift(ctx, reach, handY + 4, 10, r.job.color);
-    }
-  } else {
-    ctx.fillStyle='#eddfbc';ctx.fillRect(-4,-20,8,11);
-  }
-  if(r.helping && !winter) { // małe serduszko wdzięczności, bez tekstu zasłaniającego mapę
+  ctx.fillStyle='#eddfbc';ctx.fillRect(-4,-20,8,11);
+  if(r.helping) {
     ctx.fillStyle='#bf6b53';ctx.font='10px sans-serif';ctx.fillText('♥',10,-39+(still?0:Math.sin(time*2)*2));
   }
   ctx.restore();
