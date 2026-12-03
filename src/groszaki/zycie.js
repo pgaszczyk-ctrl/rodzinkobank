@@ -34,7 +34,7 @@ export class TownLife {
     const items = [];
     const time = still ? 0 : now / 1000;
     const winter = this.season === 'winter';
-    const market = this.winterMarket?.scene(time, still);
+    const market = this.winterMarket?.scene(time, still, winterImages?.props);
     if (market) {
       const courier = { ...market.courier, size: 33, job: winterJobFor('stragan-c') };
       items.push(...market.props);
@@ -64,7 +64,7 @@ export class TownLife {
       const stationX = node.x + 17, stationY = node.y + 3;
       const phase = still ? 0 : cycle;
       items.push({ x: stationX, y: stationY, size: 34, draw: ctx => {
-        if (seasonal) drawWinterStation(ctx, stationX, stationY, action, phase, working && !still);
+        if (seasonal) drawWinterStation(ctx, stationX, stationY, action, phase, working && !still, winterImages?.props);
         else drawStation(ctx, stationX, stationY, resident.job, resident.helping, time + seed);
       } });
       if (winterImages) items.push(winterResident(resident, winterImages, time + seed, still));

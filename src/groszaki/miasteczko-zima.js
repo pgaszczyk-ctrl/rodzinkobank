@@ -39,12 +39,12 @@ const coatRows = {
   florist: [3, 47],
 };
 
-export async function loadWinterCoats(root) {
+export async function loadWinterAtlas(root, name) {
   const image = new Image();
-  image.src = new URL('design/rynek/zimowi-mieszkancy.webp', root).href;
+  image.src = new URL('design/rynek/' + name + '.webp', root).href;
   const [frames] = await Promise.all([
-    fetch(new URL('design/rynek/zimowi-mieszkancy.json', root)).then(response => {
-      if (!response.ok) throw new Error('Nie można wczytać klatek zimowych mieszkańców.');
+    fetch(new URL('design/rynek/' + name + '.json', root)).then(response => {
+      if (!response.ok) throw new Error('Nie można wczytać zimowego atlasu: ' + name + '.');
       return response.json();
     }),
     image.decode(),
@@ -98,7 +98,7 @@ export function winterResident(resident, images, time, still) {
       drawCookie(ctx, 19, -20 + beat * 2, 4);
     } else if (resident.carrying || (resident.working && ['wrap', 'gift'].includes(action))) {
       const wrapping = action === 'wrap';
-      drawGift(ctx, wrapping ? 17 : 16, wrapping ? -20 + beat * 2 : -23, 12, color);
+      drawGift(ctx, wrapping ? 17 : 16, wrapping ? -20 + beat * 2 : -23, 15, color, images.props);
     }
   };
   return images.coats ? drawCoat(actor, images.coats, drawProp) : drawable(actor, images, drawProp);
@@ -106,7 +106,19 @@ export function winterResident(resident, images, time, still) {
 
 const papers = ['#b74646', '#498082', '#b57b49'];
 
-export function drawGift(ctx, x, y, width, color = papers[0]) {
+function drawPropSprite(ctx, atlas, row, column, x, y, width) {
+  const [sx, sy, sw, sh] = atlas.frames[row][column];
+  const height = width * sh / sw;
+  ctx.drawImage(atlas.image, sx, sy, sw, sh, x - width / 2, y - height, width, height);
+}
+
+
+export function drawGift(ctx, x, y, width, color = papers[0], props) {
+  if (props) {
+    const variant = Math.max(0, papers.indexOf(color));
+    drawPropSprite(ctx, props, 0, variant, x, y, width);
+    return;
+  }
   const height = width * 0.73;
   ctx.save();
   ctx.translate(x, y);
@@ -165,7 +177,7 @@ function drawCookie(ctx, x, y, size) {
   ctx.stroke();
 }
 
-export function drawWinterStation(ctx, x, y, action, phase, working) {
+export function drawWinterStation(ctx, x, y, action, phase, working, props) {
   ctx.save();
   ctx.translate(x, y);
   if (action === 'shovel') {
@@ -205,9 +217,10 @@ export function drawWinterStation(ctx, x, y, action, phase, working) {
       for (const [px, py] of [[-7, -17], [0, -19], [7, -16]].slice(0, cookies)) {
         drawCookie(ctx, px, py, 3.2);
       }
+      if (props) drawPropSprite(ctx, props, 1, 1, 9, -18, 12);
     } else {
-      drawGift(ctx, -5, -16, 11);
-      drawGift(ctx, 6, -15, 8, papers[1]);
+      drawGift(ctx, -6, -16, 13, papers[0], props);
+      drawGift(ctx, 7, -15, 10, papers[1], props);
     }
   }
   ctx.restore();
@@ -323,7 +336,7 @@ function stairGarland(anchor, time, still) {
   };
 }
 
-function drawTree(ctx, x, y, seconds, delivered, decorated) {
+function drawTree(ctx, x, y, seconds, delivered, decorated, props) {
   ctx.save();
   ctx.translate(x, y);
   ctx.fillStyle = '#6f9fa57a';
@@ -375,9 +388,9 @@ function drawTree(ctx, x, y, seconds, delivered, decorated) {
     ctx.fill();
     ctx.stroke();
   }
-  drawGift(ctx, 18, 3, 13, papers[1]);
-  drawGift(ctx, 28, 6, 9);
-  if (delivered) drawGift(ctx, -19, 5, 14, papers[2]);
+  drawGift(ctx, 18, 3, 15, papers[1], props);
+  drawGift(ctx, 29, 6, 11, papers[0], props);
+  if (delivered) drawGift(ctx, -19, 5, 15, papers[2], props);
   ctx.restore();
 }
 
@@ -389,7 +402,7 @@ export class WinterMarket {
     this.stairs = graph.nodes.get('s2');
   }
 
-  scene(time, still) {
+  scene(time, still, props) {
     const route = this.route;
     if (!route || !this.tree) return null;
     const drive = route.length / 30;
@@ -427,18 +440,18 @@ export class WinterMarket {
       courier,
       decorators: decoration.residents,
       props: [
-        { x, y, size: 55, draw: ctx => drawTree(ctx, x, y, time, t >= handoff, decoration.placed) },
+        { x, y, size: 55, draw: ctx => drawTree(ctx, x, y, time, t >= handoff, decoration.placed, props) },
         decoration.ladder,
         ...(garland ? [garland.prop] : []),
         { x: sledX, y: sledY, size: 25, draw: ctx => {
-          drawSled(ctx, sledX, sledY, dir, outward && (!loading || t >= 1), towing, time);
+          drawSled(ctx, sledX, sledY, dir, outward && (!loading || t >= 1), towing, time, props);
         } },
       ],
     };
   }
 }
 
-function drawSled(ctx, x, y, dir, loaded, moving, time) {
+function drawSled(ctx, x, y, dir, loaded, moving, time, props) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(dir, 1);
@@ -491,9 +504,9 @@ function drawSled(ctx, x, y, dir, loaded, moving, time) {
   }
   if (loaded) {
     const sway = moving ? Math.sin(time * 10) : 0;
-    drawGift(ctx, -8, -11 + sway * 0.45, 14, papers[0]);
-    drawGift(ctx, 6, -11 - sway * 0.45, 12, papers[1]);
-    drawGift(ctx, -3, -21 + sway * 0.35, 9, papers[2]);
+    drawGift(ctx, -8, -11 + sway * 0.45, 16, papers[0], props);
+    drawGift(ctx, 6, -11 - sway * 0.45, 14, papers[1], props);
+    drawGift(ctx, -3, -21 + sway * 0.35, 10, papers[2], props);
     ctx.strokeStyle = '#e9c78e';
     ctx.lineWidth = 1.3;
     ctx.beginPath(); ctx.moveTo(-17, -9); ctx.quadraticCurveTo(-5, -24, 15, -12); ctx.stroke();
@@ -530,10 +543,14 @@ export function drawWinterKitchen(ctx, images, time, still) {
   }
   ctx.fillStyle = '#8b634b';
   ctx.fillRect(-15, 8, 29, 4);
-  ctx.fillStyle = '#50474c';
-  ctx.beginPath(); ctx.roundRect(2, 1, 11, 8, 2); ctx.fill();
-  ctx.fillStyle = '#aa7660';
-  ctx.beginPath(); ctx.ellipse(7.5, 1, 5.5, 1.7, 0, 0, 2 * Math.PI); ctx.fill();
+  if (images?.props) {
+    drawPropSprite(ctx, images.props, 1, 0, 7, 9, 15);
+  } else {
+    ctx.fillStyle = '#50474c';
+    ctx.beginPath(); ctx.roundRect(2, 1, 11, 8, 2); ctx.fill();
+    ctx.fillStyle = '#aa7660';
+    ctx.beginPath(); ctx.ellipse(7.5, 1, 5.5, 1.7, 0, 0, 2 * Math.PI); ctx.fill();
+  }
   const stir = Math.sin(phase * 5);
   ctx.strokeStyle = '#614130'; ctx.lineWidth = 1.2;
   ctx.beginPath(); ctx.moveTo(8 + stir * 1.5, 2); ctx.lineTo(4 + stir * 3, -6); ctx.stroke();

@@ -9,7 +9,7 @@ import { buildGraph } from './trasy.js';
 import { TownSim } from './symulacja.js';
 import { seasonOfMonth } from './kalendarz.js';
 import { t } from './teksty.js';
-import { drawWinterKitchen, loadWinterCoats } from './miasteczko-zima.js';
+import { drawWinterKitchen, loadWinterAtlas } from './miasteczko-zima.js';
 import { TownLife } from './zycie.js';
 import { drawAutumnLandscape, drawLandscape, loadAutumnRotor, windAt } from './wiatr.js';
 
@@ -131,12 +131,18 @@ export class Miasteczko {
   }
 
   async loadWinterResidents() {
-    this.winterCoats ??= loadWinterCoats(new URL(this.base, document.baseURI)).catch(error => {
+    const root = new URL(this.base, document.baseURI);
+    this.winterCoats ??= loadWinterAtlas(root, 'zimowi-mieszkancy').catch(error => {
       this.winterCoats = undefined;
       console.warn('Nie udało się wczytać zimowych kożuchów.', error);
     });
-    const coats = await this.winterCoats;
-    return coats ? { coats } : this.loadResidentSprites();
+    this.winterProps ??= loadWinterAtlas(root, 'zimowe-rekwizyty').catch(error => {
+      this.winterProps = undefined;
+      console.warn('Nie udało się wczytać zimowych rekwizytów.', error);
+    });
+    const [coats, props] = await Promise.all([this.winterCoats, this.winterProps]);
+    const residents = coats ? { coats } : await this.loadResidentSprites();
+    return { ...residents, props };
   }
 
   loadResidentSprites() {
@@ -487,7 +493,7 @@ export class Miasteczko {
       drawGroszakiWithDepth(ctx, layers, procedural, this.occluders, now, zs, this.still,
         sprites.map(actor => drawable(actor, this.autumnImages)));
     } else {
-      drawGroszakiWithDepth(ctx, layers, this.sim.puppets, this.occluders, now, zs, this.still, this.life.items(now, this.sim.entities, this.still, this.winterImages));
+      drawGroszakiWithDepth(ctx, layers, this.sim.puppets, this.occluders, now, zs, this.still, this.life.items(now, this.sim.entities, this.still, this.winterImages), this.winterImages?.props);
     }
     if (this.season === 'winter') {
       const fade = this.prevMap ? Math.min(1, (now - this.fadeStart) / 1500) : 1;

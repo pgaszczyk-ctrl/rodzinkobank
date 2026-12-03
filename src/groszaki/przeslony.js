@@ -37,7 +37,7 @@ function foregroundAt(g, obstacle) {
   return g.y >= y0 + (y1 - y0) * (g.x - x0) / (x1 - x0);
 }
 
-export function drawGroszakiWithDepth(ctx, layers, groszaki, occluders, now, scale, still, extras = []) {
+export function drawGroszakiWithDepth(ctx, layers, groszaki, occluders, now, scale, still, extras = [], winterProps) {
   const items = [];
   for (const g of [...groszaki, ...extras]) items.push({ y: g.y, g });
   for (const o of occluders) {
@@ -51,7 +51,7 @@ export function drawGroszakiWithDepth(ctx, layers, groszaki, occluders, now, sca
   items.sort((a, b) => a.y - b.y);
   const drawn = [];
   for (const it of items) {
-    if (it.g) { if (it.g.draw) it.g.draw(ctx); else drawGroszak(ctx, it.g, now, scale, still); drawn.push(it.g); continue; }
+    if (it.g) { if (it.g.draw) it.g.draw(ctx); else drawGroszak(ctx, it.g, now, scale, still, winterProps); drawn.push(it.g); continue; }
     const o = it.o;
     if (!it.behind && !drawn.some((g) => overlaps(g, o.box))) continue;
     const [bx, by, bw, bh] = o.box;
@@ -68,7 +68,7 @@ export function drawGroszakiWithDepth(ctx, layers, groszaki, occluders, now, sca
         if (it.behind.has(g) || !foregroundAt(g, o) || !overlaps(g, o.box)) continue;
         ctx.save();
         ctx.clip(o.path);
-        if (g.draw) g.draw(ctx); else drawGroszak(ctx, g, now, scale, still);
+        if (g.draw) g.draw(ctx); else drawGroszak(ctx, g, now, scale, still, winterProps);
         ctx.restore();
       }
     }

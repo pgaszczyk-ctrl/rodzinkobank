@@ -240,7 +240,7 @@ function drawLimb(ctx, part, side, px, py, angle, w, len, scale, lift = 0) {
  * Rysuje Groszaka. `scale` – ile pikseli ekranu przypada na piksel mapy
  * (do wyboru mipmapy), `still` – bez ruchu.
  */
-export function drawGroszak(ctx, g, now, scale = 1, still = false) {
+export function drawGroszak(ctx, g, now, scale = 1, still = false, winterProps) {
   const m = g.material;
   const P = m.parts;
   const p = poseAt(g, now, still);
@@ -340,7 +340,7 @@ export function drawGroszak(ctx, g, now, scale = 1, still = false) {
     drawShovel(ctx, 0.62, 0.35 - p.armR * 0.1, 1, -0.6 - p.armR * 0.43);
   }
   if ((g.action === 'gift' || g.action === 'wrap') && !g.carry) {
-    drawGift(ctx, g.action === 'wrap' ? 0.20 : 0, g.action === 'wrap' ? 0.20 : -0.59, 0.58);
+    drawGift(ctx, g.action === 'wrap' ? 0.20 : 0, g.action === 'wrap' ? 0.20 : -0.59, 0.58, undefined, winterProps);
   }
   if ((g.action === 'sack' || g.load) && !g.carry) {
     ctx.fillStyle = '#d2ad70'; ctx.strokeStyle = '#795334'; ctx.lineWidth = 0.035;
