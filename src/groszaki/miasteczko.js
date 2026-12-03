@@ -9,6 +9,7 @@ import { buildGraph } from './trasy.js';
 import { TownSim } from './symulacja.js';
 import { seasonOfMonth } from './kalendarz.js';
 import { t } from './teksty.js';
+import { loadWinterCoats } from './miasteczko-zima.js';
 import { TownLife } from './zycie.js';
 import { drawAutumnLandscape, drawLandscape, loadAutumnRotor, windAt } from './wiatr.js';
 
@@ -119,7 +120,7 @@ export class Miasteczko {
     }
     const [image, winterImages] = await Promise.all([
       this.loadMap(season, false),
-      season === 'winter' ? this.loadResidentSprites().catch(error => {
+      season === 'winter' ? this.loadWinterResidents().catch(error => {
         console.warn('Nie udało się wczytać ilustracji mieszkańców.', error);
       }) : undefined,
     ]);
@@ -127,6 +128,15 @@ export class Miasteczko {
     this.autumnImages = undefined;
     this.occluders = prepareOccluders(masks);
     return image;
+  }
+
+  async loadWinterResidents() {
+    this.winterCoats ??= loadWinterCoats(new URL(this.base, document.baseURI)).catch(error => {
+      this.winterCoats = undefined;
+      console.warn('Nie udało się wczytać zimowych kożuchów.', error);
+    });
+    const coats = await this.winterCoats;
+    return coats ? { coats } : this.loadResidentSprites();
   }
 
   loadResidentSprites() {

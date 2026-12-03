@@ -27,6 +27,53 @@ const winterResidents = {
   podworze: 'farmer',
 };
 
+const coatRows = {
+  seller: [0, 49],
+  baker: [1, 49],
+  miller: [1, 48],
+  keeper: [2, 48],
+  farmer: [2, 48],
+  apprentice: [2, 43],
+  shopper: [3, 47],
+  grower: [3, 47],
+  florist: [3, 47],
+};
+
+export async function loadWinterCoats(root) {
+  const image = new Image();
+  image.src = new URL('design/rynek/zimowi-mieszkancy.webp', root).href;
+  const [frames] = await Promise.all([
+    fetch(new URL('design/rynek/zimowi-mieszkancy.json', root)).then(response => {
+      if (!response.ok) throw new Error('Nie można wczytać klatek zimowych mieszkańców.');
+      return response.json();
+    }),
+    image.decode(),
+  ]);
+  return { image, frames };
+}
+
+function drawCoat(actor, coats, drawProp) {
+  const [row, height] = coatRows[actor.kind];
+  const [sx, sy, sw, sh] = coats.frames[row][actor.pose];
+  const width = height * sw / sh;
+  return {
+    ...actor, size: height,
+    draw(ctx) {
+      ctx.save();
+      ctx.translate(actor.x, actor.y);
+      ctx.fillStyle = '#5c58532c';
+      ctx.beginPath();
+      ctx.ellipse(0, -1, height * 0.21, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (actor.left) ctx.scale(-1, 1);
+      if (actor.lean) ctx.rotate(actor.lean);
+      ctx.drawImage(coats.image, sx, sy, sw, sh, -width / 2, -height, width, height);
+      drawProp(ctx);
+      ctx.restore();
+    },
+  };
+}
+
 export function winterResident(resident, images, time, still) {
   const { action, color } = resident.job;
   const kind = resident.kind ?? winterResidents[resident.place?.punkt] ?? 'florist';
@@ -41,7 +88,7 @@ export function winterResident(resident, images, time, still) {
     lean: resident.lean ?? (resident.working && action !== 'wrap' ? beat * 0.10 : 0),
   };
 
-  return drawable(actor, images, ctx => {
+  const drawProp = ctx => {
     if (action === 'decorate' && resident.ornament) {
       drawBauble(ctx, resident.ornament.x, resident.ornament.y, resident.ornament.color);
     } else if (resident.working && action === 'shovel') {
@@ -53,7 +100,8 @@ export function winterResident(resident, images, time, still) {
       const wrapping = action === 'wrap';
       drawGift(ctx, wrapping ? 17 : 16, wrapping ? -20 + beat * 2 : -23, 12, color);
     }
-  });
+  };
+  return images.coats ? drawCoat(actor, images.coats, drawProp) : drawable(actor, images, drawProp);
 }
 
 const papers = ['#b74646', '#498082', '#b57b49'];
