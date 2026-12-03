@@ -420,8 +420,9 @@ export class WinterMarket {
       working: loading,
       lean: loading && !still ? (1 - t / 1.5) * 0.18 : 0,
     };
-    const sledX = pos.x - dir * 22;
-    const sledY = pos.y + 2;
+    const sledX = pos.x - dir * 32;
+    const towing = !still && !loading && !unloading;
+    const sledY = pos.y + 3 + (towing ? Math.sin(time * 9) * 0.6 : 0);
     return {
       courier,
       decorators: decoration.residents,
@@ -430,37 +431,123 @@ export class WinterMarket {
         decoration.ladder,
         ...(garland ? [garland.prop] : []),
         { x: sledX, y: sledY, size: 25, draw: ctx => {
-          drawSled(ctx, sledX, sledY, dir, outward && (!loading || t >= 1));
+          drawSled(ctx, sledX, sledY, dir, outward && (!loading || t >= 1), towing, time);
         } },
       ],
     };
   }
 }
 
-function drawSled(ctx, x, y, dir, loaded) {
+function drawSled(ctx, x, y, dir, loaded, moving, time) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(dir, 1);
-  ctx.strokeStyle = '#735c46';
-  ctx.lineWidth = 1.5;
+  ctx.fillStyle = '#52718126';
   ctx.beginPath();
-  ctx.moveTo(-14, 1);
-  ctx.lineTo(11, 1);
-  ctx.quadraticCurveTo(17, 1, 17, -5);
-  ctx.moveTo(-9, 0);
-  ctx.lineTo(-9, -6);
-  ctx.moveTo(9, 0);
-  ctx.lineTo(9, -6);
-  ctx.lineTo(17, -5);
-  ctx.lineTo(23, -12);
-  ctx.stroke();
-  ctx.fillStyle = '#a45146';
-  ctx.beginPath();
-  ctx.roundRect(-13, -8, 26, 4, 2);
+  ctx.ellipse(-3, 0, 24, 4, 0, 0, Math.PI * 2);
   ctx.fill();
-  if (loaded) {
-    drawGift(ctx, -5, -8, 11, papers[0]);
-    drawGift(ctx, 5, -8, 10, papers[2]);
+  if (moving) {
+    ctx.fillStyle = '#f7fdff';
+    for (let i = 0; i < 5; i++) {
+      const trail = (time * 2.5 + i / 5) % 1;
+      ctx.globalAlpha = 0.7 * (1 - trail);
+      ctx.beginPath();
+      ctx.arc(-19 - trail * 13, -2 - trail * (3 + i % 2 * 3), 1.5 - trail, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
+  ctx.lineCap = 'round';
+  for (const [ox, oy, color] of [[3, -4, '#89613e'], [0, 0, '#a6754c']]) {
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.strokeStyle = '#65473b';
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    ctx.moveTo(-20, -1);
+    ctx.quadraticCurveTo(-3, 3, 15, 1);
+    ctx.bezierCurveTo(23, 0, 25, -5, 23, -10);
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.9;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-13, -1); ctx.lineTo(-11, -9);
+    ctx.moveTo(11, 0); ctx.lineTo(9, -9);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.lineWidth = 0.9;
+  for (let i = 2; i >= 0; i--) {
+    const row = i * 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-19 + i, -7 - row); ctx.lineTo(15 + i, -8 - row);
+    ctx.lineTo(18 + i, -11 - row); ctx.lineTo(-17 + i, -10 - row);
+    ctx.closePath();
+    ctx.fillStyle = i % 2 ? '#c5905d' : '#dbab70';
+    ctx.strokeStyle = '#79523c';
+    ctx.fill();
+    ctx.stroke();
+  }
+  if (loaded) {
+    const sway = moving ? Math.sin(time * 10) : 0;
+    drawGift(ctx, -8, -11 + sway * 0.45, 14, papers[0]);
+    drawGift(ctx, 6, -11 - sway * 0.45, 12, papers[1]);
+    drawGift(ctx, -3, -21 + sway * 0.35, 9, papers[2]);
+    ctx.strokeStyle = '#e9c78e';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(-17, -9); ctx.quadraticCurveTo(-5, -24, 15, -12); ctx.stroke();
+  }
+  if (moving) {
+    ctx.strokeStyle = '#7d634a';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(23, -10); ctx.quadraticCurveTo(27, -10 + Math.sin(time * 9), 33, -19); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Wnętrze widoczne wyłącznie w świetle istniejącej szyby na zimowej panoramie.
+export function drawWinterKitchen(ctx, images, time, still) {
+  const x = 813, y = 898;
+  const phase = still ? 0 : time;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.moveTo(-14, 11); ctx.lineTo(-14, 3);
+  ctx.bezierCurveTo(-14, -15, 12, -16, 14, 3);
+  ctx.lineTo(14, 11); ctx.closePath();
+  ctx.clip();
+  const light = ctx.createLinearGradient(0, -13, 0, 12);
+  light.addColorStop(0, '#93624a');
+  light.addColorStop(0.65, '#efb95e');
+  light.addColorStop(1, '#ffe0a2');
+  ctx.fillStyle = light;
+  ctx.fillRect(-15, -15, 30, 28);
+  if (images?.coats) {
+    const cook = { x: -7, y: 30, kind: 'baker', pose: 1, lean: Math.sin(phase * 2.7) * 0.05 };
+    drawCoat(cook, images.coats, () => {}).draw(ctx);
+  }
+  ctx.fillStyle = '#8b634b';
+  ctx.fillRect(-15, 8, 29, 4);
+  ctx.fillStyle = '#50474c';
+  ctx.beginPath(); ctx.roundRect(2, 1, 11, 8, 2); ctx.fill();
+  ctx.fillStyle = '#aa7660';
+  ctx.beginPath(); ctx.ellipse(7.5, 1, 5.5, 1.7, 0, 0, 2 * Math.PI); ctx.fill();
+  const stir = Math.sin(phase * 5);
+  ctx.strokeStyle = '#614130'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(8 + stir * 1.5, 2); ctx.lineTo(4 + stir * 3, -6); ctx.stroke();
+  ctx.strokeStyle = '#fff2d6'; ctx.lineWidth = 0.9;
+  for (let i = 0; i < 2; i++) {
+    const rise = (phase * 0.85 + i / 2) % 1;
+    const px = 6 + i * 4;
+    ctx.globalAlpha = (1 - rise) * 0.6;
+    ctx.beginPath(); ctx.moveTo(px, 0 - rise * 10);
+    ctx.quadraticCurveTo(px - 3, -3 - rise * 10, px + 1, -6 - rise * 10); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#856b60'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(0, 12);
+  ctx.moveTo(-15, 4); ctx.lineTo(15, 4); ctx.stroke();
   ctx.restore();
 }

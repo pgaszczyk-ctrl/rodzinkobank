@@ -9,7 +9,7 @@ import { buildGraph } from './trasy.js';
 import { TownSim } from './symulacja.js';
 import { seasonOfMonth } from './kalendarz.js';
 import { t } from './teksty.js';
-import { loadWinterCoats } from './miasteczko-zima.js';
+import { drawWinterKitchen, loadWinterCoats } from './miasteczko-zima.js';
 import { TownLife } from './zycie.js';
 import { drawAutumnLandscape, drawLandscape, loadAutumnRotor, windAt } from './wiatr.js';
 
@@ -332,7 +332,7 @@ export class Miasteczko {
   initParticles() {
     this.particles = [];
     if (this.still) return;
-    const n = { winter: 110, autumn: 34, spring: 30, summer: 12 }[this.season];
+    const n = { winter: 160, autumn: 34, spring: 30, summer: 12 }[this.season];
     for (let i = 0; i < n; i++) this.particles.push(this.newParticle(true));
   }
   newParticle(anywhere) {
@@ -341,7 +341,13 @@ export class Miasteczko {
     const x = this.cam.x - vw / 2 + Math.random() * vw * 1.2;
     const y = anywhere ? this.cam.y - vh / 2 + Math.random() * vh : this.cam.y - vh / 2 - 20;
     const p = { x, y, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 2, ph: Math.random() * 6.28 };
-    if (s === 'winter') Object.assign(p, { vx: -6 + Math.random() * 4, vy: 18 + Math.random() * 16, r: 1.2 + Math.random() * 1.8, c: '#ffffff' });
+    if (s === 'winter') {
+      const depth = Math.random() ** 2;
+      Object.assign(p, {
+        vx: -3 - depth * 8, vy: 11 + depth * 19, r: 0.65 + depth * 1.65,
+        alpha: 0.36 + depth * 0.53, drift: 0.5 + depth * 0.8, c: '#ffffff',
+      });
+    }
     else if (s === 'autumn') Object.assign(p, { vx: -14 + Math.random() * 8, vy: 16 + Math.random() * 14, r: 3 + Math.random() * 2.5,
       c: ['#d9622b', '#e8902f', '#c4432a', '#f0b23c'][Math.floor(Math.random() * 4)] });
     else if (s === 'spring') Object.assign(p, { vx: -10 + Math.random() * 6, vy: 10 + Math.random() * 10, r: 2.2 + Math.random() * 1.6,
@@ -355,7 +361,7 @@ export class Miasteczko {
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
       p.ph += dt * 1.6;
-      p.x += (p.vx + windAt(this.last) * 13 + Math.sin(p.ph) * 6) * dt;
+      p.x += (p.vx + (windAt(this.last) * 13 + Math.sin(p.ph) * 6) * (p.drift ?? 1)) * dt;
       p.y += p.vy * dt;
       p.rot += p.vr * dt;
       if (p.y > bottom + 10 || p.y < top - 30 || p.x < left - 30 || p.x > right + 30) {
@@ -380,8 +386,9 @@ export class Miasteczko {
     for (const p of this.particles) {
       ctx.fillStyle = p.c;
       if (this.season === 'winter' || p.glow) {
-        ctx.globalAlpha = p.glow ? 0.5 + 0.5 * Math.sin(p.ph * 2) : 0.9;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill();
+        ctx.globalAlpha = p.glow ? 0.5 + 0.5 * Math.sin(p.ph * 2) : p.alpha;
+        const radius = this.season === 'winter' ? p.r / Math.max(1, this.cam.z / 1.4) : p.r;
+        ctx.beginPath(); ctx.arc(p.x, p.y, radius, 0, 6.283); ctx.fill();
         ctx.globalAlpha = 1;
       } else {
         ctx.save();
@@ -481,6 +488,13 @@ export class Miasteczko {
         sprites.map(actor => drawable(actor, this.autumnImages)));
     } else {
       drawGroszakiWithDepth(ctx, layers, this.sim.puppets, this.occluders, now, zs, this.still, this.life.items(now, this.sim.entities, this.still, this.winterImages));
+    }
+    if (this.season === 'winter') {
+      const fade = this.prevMap ? Math.min(1, (now - this.fadeStart) / 1500) : 1;
+      ctx.save();
+      ctx.globalAlpha = fade;
+      drawWinterKitchen(ctx, this.winterImages, now / 1000, this.still);
+      ctx.restore();
     }
     this.drawEffects(ctx, now);
     if (!this.still) this.drawParticles(ctx);
