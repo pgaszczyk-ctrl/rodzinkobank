@@ -38,7 +38,11 @@ export class TownLife {
     if (market) {
       const courier = { ...market.courier, size: 33, job: winterJobFor('stragan-c') };
       items.push(...market.props);
-      if (winterImages) items.push(winterResident(courier, winterImages, time, still));
+      if (winterImages) {
+        for (const actor of [courier, ...market.decorators]) {
+          items.push(winterResident(actor, winterImages, time, still));
+        }
+      }
     }
     for (const resident of this.residents) {
       const { node, place, seed, route } = resident;
@@ -46,7 +50,7 @@ export class TownLife {
       // Podejście do Groszaka, postój i powrót; cała droga pozostaje na sieci tras.
       const cycle = (time + seed) % 18;
       const distance = Math.min(route.length, 45) * (cycle < 6 ? cycle / 6 : cycle < 12 ? 1 : (18 - cycle) / 6);
-      const atStall = winter && place.punkt === 'stragan-a';
+      const atStall = winter && ['stragan-a', 'piekarnia'].includes(place.punkt);
       const working = winter && (atStall || still || cycle < 5 || helpers.length > 0);
       const moving = winter ? !working && cycle < 17 && (cycle < 9 || cycle >= 12) : !helpers.length;
       const winterDistance = Math.min(route.length, 38) * Math.max(0, Math.min(1, (cycle - 5) / 4, (17 - cycle) / 5));
@@ -58,9 +62,9 @@ export class TownLife {
       const { action } = resident.job;
       const seasonal = winter && ['shovel', 'wrap', 'gift', 'knead'].includes(action);
       const stationX = node.x + 17, stationY = node.y + 3;
-      const beat = !still && working ? (Math.sin((time + seed) * 5.4) + 1) / 2 : 0;
+      const phase = still ? 0 : cycle;
       items.push({ x: stationX, y: stationY, size: 34, draw: ctx => {
-        if (seasonal) drawWinterStation(ctx, stationX, stationY, action, beat);
+        if (seasonal) drawWinterStation(ctx, stationX, stationY, action, phase, working && !still);
         else drawStation(ctx, stationX, stationY, resident.job, resident.helping, time + seed);
       } });
       if (winterImages) items.push(winterResident(resident, winterImages, time + seed, still));

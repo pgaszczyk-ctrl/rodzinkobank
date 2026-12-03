@@ -29,8 +29,8 @@ const winterResidents = {
 
 export function winterResident(resident, images, time, still) {
   const { action, color } = resident.job;
-  const kind = winterResidents[resident.place?.punkt] ?? 'florist';
-  const phase = time % 1.6;
+  const kind = resident.kind ?? winterResidents[resident.place?.punkt] ?? 'florist';
+  const phase = still ? 0 : time % 1.6;
   const beat = still ? 0 : Math.sin(phase * Math.PI * 2 / 1.6);
   const walking = !still && resident.moving;
   const pose = kind === 'seller'
@@ -38,12 +38,17 @@ export function winterResident(resident, images, time, still) {
     : walking ? Math.floor(time * 7) % 4 : 1;
   const actor = {
     ...resident, kind, pose, left: resident.dir < 0,
-    lean: resident.working && action !== 'wrap' ? beat * 0.10 : 0,
+    lean: resident.lean ?? (resident.working && action !== 'wrap' ? beat * 0.10 : 0),
   };
 
   return drawable(actor, images, ctx => {
-    if (resident.working && action === 'shovel') {
-      drawShovel(ctx, 22 + beat * 2, -15 + beat * 3, 32, -0.65 + beat * 0.42);
+    if (action === 'decorate' && resident.ornament) {
+      drawBauble(ctx, resident.ornament.x, resident.ornament.y, resident.ornament.color);
+    } else if (resident.working && action === 'shovel') {
+      const scoop = still ? 0 : Math.sin(Math.PI * Math.min(1, phase / 1.05));
+      drawShovel(ctx, 18 + scoop * 5, -12 - scoop * 7, 32, -0.8 - scoop * 0.56);
+    } else if (resident.working && action === 'knead') {
+      drawCookie(ctx, 19, -20 + beat * 2, 4);
     } else if (resident.carrying || (resident.working && ['wrap', 'gift'].includes(action))) {
       const wrapping = action === 'wrap';
       drawGift(ctx, wrapping ? 17 : 16, wrapping ? -20 + beat * 2 : -23, 12, color);
@@ -97,7 +102,22 @@ export function drawShovel(ctx, x, y, size, angle) {
   ctx.restore();
 }
 
-export function drawWinterStation(ctx, x, y, action, beat) {
+function drawCookie(ctx, x, y, size) {
+  ctx.fillStyle = '#b36e38';
+  ctx.strokeStyle = '#ffe0a6';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  for (let point = 0; point < 10; point++) {
+    const angle = point * Math.PI / 5 - Math.PI / 2;
+    const radius = point % 2 ? size * 0.5 : size;
+    ctx.lineTo(x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+export function drawWinterStation(ctx, x, y, action, phase, working) {
   ctx.save();
   ctx.translate(x, y);
   if (action === 'shovel') {
@@ -105,14 +125,16 @@ export function drawWinterStation(ctx, x, y, action, beat) {
     ctx.strokeStyle = '#9fbfce';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.ellipse(6, -2, 20, 6, 0, 0, Math.PI * 2);
+    const cleared = working ? Math.min(1, phase / 4.8) : 1;
+    ctx.ellipse(7 + cleared * 12, -2, 20 - cleared * 5, 6, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    if (beat > 0.45) {
-      for (let i = 0; i < 5; i++) {
-        const rise = (beat - 0.45) * (18 + i * 7);
+    const toss = (phase % 1.6 - 0.53) / 0.55;
+    if (working && toss > 0 && toss < 1) {
+      for (let i = 0; i < 6; i++) {
+        const height = Math.sin(Math.PI * toss) * (12 + i * 2);
         ctx.beginPath();
-        ctx.arc(7 + i * 4 + rise * 0.6, -5 - rise, 1.5 + (i % 3), 0, Math.PI * 2);
+        ctx.arc(5 + i * 2 + toss * 22, -4 - height, 1.4 + (i % 3) * 0.6, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
@@ -131,11 +153,9 @@ export function drawWinterStation(ctx, x, y, action, beat) {
       ctx.beginPath();
       ctx.ellipse(0, -17, 12, 4, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#965834';
-      for (const [px, py] of [[-5, -17], [0, -19], [6, -16]]) {
-        ctx.beginPath();
-        ctx.arc(px, py, 1.6, 0, Math.PI * 2);
-        ctx.fill();
+      const cookies = working ? Math.min(3, 1 + Math.floor(phase / 1.6)) : 3;
+      for (const [px, py] of [[-7, -17], [0, -19], [7, -16]].slice(0, cookies)) {
+        drawCookie(ctx, px, py, 3.2);
       }
     } else {
       drawGift(ctx, -5, -16, 11);
@@ -150,7 +170,112 @@ const treeLights = [
   [-9, -29], [8, -29], [26, -21], [-28, -18], [-13, -16], [1, -14], [18, -13],
 ];
 
-function drawTree(ctx, x, y, seconds, delivered) {
+const ornaments = [
+  [22, -28, '#ba544c'], [18, -37, '#ebbb54'], [16, -47, '#699cb0'], [14, -52, '#ba544c'],
+];
+
+function drawBauble(ctx, x, y, color) {
+  ctx.fillStyle = '#e9bd73';
+  ctx.fillRect(x - 1.4, y - 5, 2.8, 2);
+  ctx.strokeStyle = '#754942';
+  ctx.lineWidth = 0.7;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, 3.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fff6db';
+  ctx.beginPath();
+  ctx.arc(x - 1.1, y - 1.3, 0.9, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawLadder(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = '#775440';
+  ctx.lineWidth = 3.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-9, 1); ctx.lineTo(-5, -29);
+  ctx.moveTo(8, 1); ctx.lineTo(3, -29); ctx.lineTo(14, 1);
+  ctx.stroke();
+  ctx.strokeStyle = '#c99b69';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  for (const rung of [-7, -14, -21, -28]) {
+    ctx.moveTo(-8 + (-rung / 8), rung);
+    ctx.lineTo(8 + rung / 6, rung);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function treeDecorators(x, y, time, still) {
+  const phase = still ? 12 : time % 22;
+  const period = 2.6;
+  const index = Math.min(ornaments.length - 1, Math.floor(phase / period));
+  const progress = phase / period - index;
+  const placed = Math.min(ornaments.length, index + Number(progress >= 0.74));
+  const [ox, oy, color] = ornaments[index];
+  const side = 1;
+  const reach = Math.min(1, Math.max(0, (progress - 0.24) / 0.5));
+  const previousY = index ? ornaments[index - 1][1] : -26;
+  const climb = Math.min(1, progress / 0.24);
+  const height = Math.max(0, -(previousY + (oy - previousY) * climb) - 25);
+  const ladderX = x + 40;
+  const decorator = {
+    x: ladderX, y: y + 3 - height, kind: 'seller', dir: -side,
+    job: { action: 'decorate' }, working: progress >= 0.24 && progress < 0.74,
+    ornament: progress >= 0.24 && progress < 0.74
+      ? { x: 9 + reach * (31 - ox), y: -16 - reach * 6, color } : null,
+    lean: 0,
+  };
+  const helper = {
+    x: ladderX + 21 - 5 * Math.sin(Math.PI * Math.min(1, progress / 0.48)), y: y + 7, kind: 'apprentice', dir: -side,
+    job: { action: 'decorate' }, moving: !still && progress < 0.23,
+    ornament: progress < 0.24 ? { x: 12, y: -20, color } : null,
+  };
+  return {
+    placed, residents: [decorator, helper],
+    ladder: { x: ladderX, y: y + 4, size: 20, draw: ctx => drawLadder(ctx, ladderX, y + 4) },
+  };
+}
+
+function stairGarland(anchor, time, still) {
+  const phase = still ? 1 : Math.min(1, (time % 22) / 5);
+  const x = anchor.x, y = anchor.y;
+  return {
+    worker: {
+      x: x + 7 + phase * 25, y: y + 15 - phase * 29,
+      kind: 'keeper', dir: -1, job: { action: 'decorate' },
+      moving: !still && phase < 1, lean: still ? 0 : Math.sin(time * 4) * 0.045,
+    },
+    prop: {
+      x, y: y + 28, size: 38,
+      draw(ctx) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 0; i <= 12 * phase; i++) {
+          const part = i / 12;
+          const gx = x - 13 + part * 28;
+          const gy = y - 1 - part * 31 + Math.sin(part * Math.PI * 3) * 3;
+          ctx.strokeStyle = i % 2 ? '#4b755f' : '#65886c';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(gx - 3, gy - 2);
+          ctx.lineTo(gx, gy + 2.5);
+          ctx.lineTo(gx + 3.5, gy - 1);
+          ctx.stroke();
+          if (i % 4 === 1) drawBauble(ctx, gx, gy + 3, '#b84b48');
+        }
+        ctx.restore();
+      },
+    },
+  };
+}
+
+function drawTree(ctx, x, y, seconds, delivered, decorated) {
   ctx.save();
   ctx.translate(x, y);
   ctx.fillStyle = '#6f9fa57a';
@@ -179,7 +304,7 @@ function drawTree(ctx, x, y, seconds, delivered) {
     ctx.quadraticCurveTo(-spread * 0.16, base + 3, spread * 0.72, base - 6);
     ctx.stroke();
   }
-  treeLights.forEach(([lx, ly], i) => {
+  treeLights.slice(0, decorated * 4).forEach(([lx, ly], i) => {
     ctx.fillStyle = ['#ffda78', '#ef978c', '#ccedf6'][i % 3];
     ctx.globalAlpha = 0.78 + 0.22 * Math.sin(seconds * 2 + i * 1.8);
     ctx.beginPath();
@@ -187,18 +312,21 @@ function drawTree(ctx, x, y, seconds, delivered) {
     ctx.fill();
   });
   ctx.globalAlpha = 1;
-  ctx.fillStyle = '#ffdb83';
-  ctx.strokeStyle = '#aa7241';
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const angle = i * Math.PI / 5 - Math.PI / 2;
-    const r = i % 2 ? 3.8 : 8;
-    ctx.lineTo(Math.cos(angle) * r, -77 + Math.sin(angle) * r);
+  for (const [ox, oy, color] of ornaments.slice(0, decorated)) drawBauble(ctx, ox, oy, color);
+  if (decorated === ornaments.length) {
+    ctx.fillStyle = '#ffdb83';
+    ctx.strokeStyle = '#aa7241';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const angle = i * Math.PI / 5 - Math.PI / 2;
+      const r = i % 2 ? 3.8 : 8;
+      ctx.lineTo(Math.cos(angle) * r, -77 + Math.sin(angle) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   }
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
   drawGift(ctx, 18, 3, 13, papers[1]);
   drawGift(ctx, 28, 6, 9);
   if (delivered) drawGift(ctx, -19, 5, 14, papers[2]);
@@ -210,6 +338,7 @@ export class WinterMarket {
     const path = findPath(graph, 'stragan-c', 'srodek', () => 0, 0);
     if (path?.length > 1) this.route = makeRoute(graph, path);
     this.tree = graph.nodes.get('srodek');
+    this.stairs = graph.nodes.get('s2');
   }
 
   scene(time, still) {
@@ -228,6 +357,9 @@ export class WinterMarket {
     const dir = (ahead.x < behind.x ? -1 : 1) * (outward || unloading ? 1 : -1);
     const x = this.tree.x - 26;
     const y = this.tree.y - 19;
+    const decoration = treeDecorators(x, y, time, still);
+    const garland = this.stairs && stairGarland(this.stairs, time, still);
+    if (garland) decoration.residents.push(garland.worker);
     const handoff = drive + 3.5;
     const delivering = unloading && t < handoff;
     const step = unloading ? Math.max(0, 1 - Math.abs(t - handoff) / 2) : 0;
@@ -236,16 +368,21 @@ export class WinterMarket {
       y: pos.y + (y + 6 - pos.y) * step,
       dir,
       moving: !loading && (!unloading || step > 0),
-      carrying: delivering,
+      carrying: delivering || (loading && t < 1.0),
+      working: loading,
+      lean: loading && !still ? (1 - t / 1.5) * 0.18 : 0,
     };
     const sledX = pos.x - dir * 22;
     const sledY = pos.y + 2;
     return {
       courier,
+      decorators: decoration.residents,
       props: [
-        { x, y, size: 55, draw: ctx => drawTree(ctx, x, y, time, t >= handoff) },
+        { x, y, size: 55, draw: ctx => drawTree(ctx, x, y, time, t >= handoff, decoration.placed) },
+        decoration.ladder,
+        ...(garland ? [garland.prop] : []),
         { x: sledX, y: sledY, size: 25, draw: ctx => {
-          drawSled(ctx, sledX, sledY, dir, loading || outward);
+          drawSled(ctx, sledX, sledY, dir, outward && (!loading || t >= 1));
         } },
       ],
     };
